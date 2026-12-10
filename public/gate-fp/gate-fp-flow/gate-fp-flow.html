@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Gate-FP flow: four MuJoCo robots (page 3)</title>
+<style>
+html, body { margin: 0; background: #fff; }
+.stage { position: relative; width: 1280px; height: 720px; }
+canvas#cv { display: block; width: 1280px; height: 720px; }
+.controls { position: fixed; right: 14px; bottom: 12px; display: flex; gap: 6px; align-items: center;
+  font: 12px/1 "Google Sans", system-ui, sans-serif; color: #18181b; background: rgba(255,255,255,.92);
+  border: 1px solid #e4e4e7; border-radius: 10px; padding: 6px 8px; box-shadow: 0 2px 10px rgba(9,9,11,.08); }
+.controls button { font: inherit; border: 1px solid #e4e4e7; background: #fff; border-radius: 7px; padding: 4px 8px; cursor: pointer; }
+.controls button.on { background: #18181b; color: #fff; border-color: #18181b; }
+.controls input[type=range] { width: 220px; accent-color: #059669; }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" width="2560" height="1440"></canvas></div>
+<div class="controls" id="controls"></div>
+<script src="data.js"></script>
+<script>
+/* Page 3 of the 18660 deck: gate-fp-flow/flow_<env>.gif (rows: Hopper, Walker2d, HalfCheetah, Ant).
+   Restored 2026-12-02 from the last saved copy of project/demo/fig4_demo.html; the drawing code below is unchanged.
+   The small helpers that lived in demo/fig_common.js (easing, 2-D vectors, timeline) were rewritten here inline.
+
+   Needs, next to this file (both were in demo/hopper/assets/ and were deleted with it):
+     data.js                          window.DEMO = { <env>: { PW, W0, TF, GW, GH, panels[5], clips[8] } }
+                                      panels[k]: { J, J_next, kappa[], sprites[{roll:'cur'|'res', t, rect[6]}],
+                                                   path_cur[], path_res[], probes[{j, sign, pts[]}] }
+     assets/<env>/panel<k>_bg.jpg     k = 0..4   (background of each panel)
+     assets/<env>/panel<k>_sprites.png           (robot sprite sheet; rect = sx, sy, sw, sh, dx, dy)
+     assets/<env>/grid<c>.jpg         c = 0..7   (clip sheets, part 2 only)
+
+   URL: ?part=1&run=1  filmstrip + afterimage dash (what the deck uses)   ?part=2  fold + burst   (none) both
+        ?u=0..1        render the single frame at t = u * duration (no controls), for headless capture
+   GIFs: 250 frames, frame i at u = (i / 250) * 18.75 / 19.35, 1280x720 screenshot,
+         row r cropped to (34, 12 + 176r, 1250, 172 + 176r), 20 fps; loop copies add a 3 s hold (ffmpeg tpad, -loop 0). */
+
+/* ---------- helpers (rewritten; were demo/fig_common.js) ---------- */
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);                       // 0 before a, 1 after b
+const ease = x => 1 - Math.pow(1 - x, 3);                                      // ease-out
+const easeIO = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;  // ease-in-out
+const pop = x => 1 + 2.70158 * Math.pow(x - 1, 3) + 1.70158 * Math.pow(x - 1, 2);  // ease-out with a small overshoot
+const add = (a, b) => [a[0] + b[0], a[1] + b[1]], sub = (a, b) => [a[0] - b[0], a[1] - b[1]], mul = (a, k) => [a[0] * k, a[1] * k];
+const norm2 = a => { const l = Math.hypot(a[0], a[1]) || 1; return [a[0] / l, a[1] / l]; };
+const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+const mix = (c1, c2, k) => { const a = rgb(c1), b = rgb(c2); return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',')})`; };
+function startTimeline(render, dur) {
+  const qs = new URLSearchParams(location.search), box = document.getElementById('controls');
+  if (qs.has('u')) { box.remove(); render(clamp(+qs.get('u'), 0, 1) * dur); return; }
+  if (qs.get('clean') === '1') box.style.display = 'none';
+  let t = 0, speed = 1, playing = true, last = performance.now();
+  box.innerHTML = '<button id="pp">Pause</button><input id="sc" type="range" min="0" max="1000" value="0">'
+    + [0.5, 1, 2].map(v => `<button class="sp${v === 1 ? ' on' : ''}" data-v="${v}">${v}×</button>`).join('');
+  const pp = box.querySelector('#pp'), sc = box.querySelector('#sc');
+  pp.onclick = () => { playing = !playing; pp.textContent = playing ? 'Pause' : 'Play'; last = performance.now(); };
+  sc.oninput = () => { t = sc.value / 1000 * dur; render(t); };
+  box.querySelectorAll('.sp').forEach(b => b.onclick = () => {
+    speed = +b.dataset.v; box.querySelectorAll('.sp').forEach(x => x.classList.toggle('on', x === b)); });
+  (function tick(now) {
+    if (playing) { t = (t + (now - last) / 1000 * speed) % dur; sc.value = Math.round(t / dur * 1000); render(t); }
+    last = now; requestAnimationFrame(tick);
+  })(performance.now());
+}
+
+/* ---------- page ---------- */
+/* Part 1 (filmstrip): per robot, 5 training stages. In each panel: the current policy runs to the freeze step,
+   forward probes θ ± h·q_j fan out (orange), the gate's κ̂ appears (first bar rose = gate fired, blue = SHAC kept),
+   then the path the updates lead to (next stage's rollout, green). Part 2: each row folds into one card, then
+   bursts into 8 clips (different training stages and start states), all real Brax/MuJoCo rollouts. */
+const ENVS = ['hopper', 'walker2d', 'halfcheetah', 'ant'];
+const DD = window.DEMO;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d'); ctx.scale(2, 2);
+const MATH = '"Latin Modern Math","STIX Two Math","STIX Two Text","Times New Roman",serif';
+const C = { ink: '#18181b', line: '#e4e4e7', rose: '#e11d48', em: '#059669', org: '#ea580c', blue: '#2563eb' };
+const q = new URLSearchParams(location.search), PART = q.get('part');
+const NP = 5, PANEL = { w: 212, h: 135 }, GAP = 34, X0 = 44, ROWY = r => 22 + r * 176;
+const PD = 3.0, ROFF = 0.25;                      // seconds per panel, row stagger
+/* ?run=1: after the five panels, the trained robot dashes across the whole row and leaves an afterimage trail */
+const RUN = q.get('run') === '1', RUN_T0 = NP * PD + 0.5, RUN_D = 1.8;
+const D1 = RUN ? RUN_T0 + 3 * ROFF + RUN_D + 1.3 : NP * PD + 3 * ROFF + 2.4;   // part 1 length
+const D2 = 10.5;                                  // part 2 length
+const DUR = PART === '1' ? D1 : PART === '2' ? D2 : D1 + D2;
+const IMG = {};
+
+const load = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+function tint(img, color, amt) {
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-atop'; x.globalAlpha = amt; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height); return c;
+}
+
+/* ---------- primitives ---------- */
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function card(b, alpha = 1, shadow = 1) {
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.shadowColor = `rgba(9,9,11,${0.09 * shadow})`; ctx.shadowBlur = 12; ctx.shadowOffsetY = 3;
+  ctx.fillStyle = '#fff'; rr(b.x, b.y, b.w, b.h, 12); ctx.fill(); ctx.shadowColor = 'transparent'; ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+}
+function polyline(pts, color, w, dash = [], alpha = 1) {
+  if (pts.length < 2 || alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash(dash);
+  ctx.beginPath(); ctx.moveTo(...pts[0]); pts.slice(1).forEach(p => ctx.lineTo(...p)); ctx.stroke(); ctx.restore();
+}
+function arrowHead(a, b, color, s, alpha) {
+  const d = norm2(sub(b, a)), n = [-d[1], d[0]];
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(...b);
+  ctx.lineTo(...add(sub(b, mul(d, s)), mul(n, s * 0.55))); ctx.lineTo(...sub(sub(b, mul(d, s)), mul(n, s * 0.55))); ctx.closePath(); ctx.fill(); ctx.restore();
+}
+
+/* ---------- one panel (box b; state at local time u; full = draw final state) ---------- */
+function panel(env, k, b, u) {
+  const P = DD[env].panels[k], sx = b.w / DD[env].PW, M = p => [b.x + p[0] * sx, b.y + p[1] * sx];
+  const W0 = DD[env].W0, TF = DD[env].TF;
+  ctx.save(); rr(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1, 11.5); ctx.clip();
+  ctx.drawImage(IMG[`${env}/bg${k}`], b.x, b.y, b.w, b.h);
+  const sheet = IMG[`${env}/sp${k}`], sheetG = IMG[`${env}/spg${k}`];
+  const spr = (roll, t, alpha, sh) => {
+    const s = P.sprites.find(z => z.roll === roll && z.t === t); if (!s || alpha <= 0) return;
+    const r = s.rect, p = M([r[4], r[5]]);
+    ctx.save(); ctx.globalAlpha *= alpha; ctx.drawImage(sh, r[0], r[1], r[2], r[3], p[0], p[1], r[2] * sx, r[3] * sx); ctx.restore();
+  };
+  const even = t => Math.max(W0, Math.min(TF, 2 * Math.round(t / 2)));
+  /* current policy runs to the freeze step */
+  const kc = even(W0 + seg(u, 0.2, 1.1) * (TF - W0)), dimCur = 1 - 0.6 * seg(u, 2.2, 2.6);
+  for (let t = W0; t < kc; t += 8) spr('cur', t, 0.16 * dimCur, sheet);
+  polyline(P.path_cur.slice(W0, kc + 1).map(M), C.ink, 1.3, [], 0.7 * dimCur);
+  spr('cur', kc, dimCur, sheet);
+  /* forward probes */
+  P.probes.forEach(pr => {
+    const t1 = pr.j === 0 ? 1.1 : 1.45, v = seg(u, t1, t1 + 0.45);
+    if (v <= 0) return;
+    const n = pr.pts.length - W0, pts = pr.pts.slice(W0, W0 + Math.max(2, Math.round(v * n))).map(M);
+    polyline(pts, C.org, 1.25, pr.sign > 0 ? [] : [3.5, 3], 0.85 * (1 - 0.55 * seg(u, 2.2, 2.6)));
+  });
+  /* path the updates lead to */
+  const kr = even(W0 + seg(u, 2.2, 2.9) * (TF - W0)), aR = seg(u, 2.2, 2.35);
+  if (aR > 0) {
+    for (let t = W0; t < kr; t += 8) spr('res', t, 0.2, sheetG);
+    ctx.save(); ctx.shadowColor = C.em; ctx.shadowBlur = 6; polyline(P.path_res.slice(W0, kr + 1).map(M), C.em, 2, [], aR); ctx.restore();
+    spr('res', kr, aR, sheetG);
+  }
+  ctx.restore();
+  /* κ̂ chip: the gate's verdict */
+  const aK = ease(seg(u, 1.85, 2.15));
+  if (aK > 0) {
+    const n = P.kappa.length, cw = 12 + n * 9, ch = 26, cx = b.x + 7, cy = b.y + 7, km = Math.max(...P.kappa.map(Math.abs)), z = cy + ch / 2;
+    ctx.save(); ctx.globalAlpha *= aK; ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.strokeStyle = C.line; rr(cx, cy, cw, ch, 7); ctx.fill(); ctx.stroke();
+    P.kappa.forEach((kv, j) => {
+      const hh = 9 * Math.abs(kv) / km * ease(seg(u, 1.9 + j * 0.05, 2.15 + j * 0.05));
+      ctx.fillStyle = j === 0 ? (kv <= 0 ? C.rose : C.blue) : C.org;
+      rr(cx + 6 + j * 9, kv < 0 ? z : z - hh, 6, Math.max(hh, 0.01), 1.5); ctx.fill();
+    });
+    ctx.restore();
+  }
+  /* J meter under the panel: where this stage's return sits within the robot's range */
+  const Js = DD[env].panels.map(p => p.J).concat([DD[env].panels[NP - 1].J_next]), lo = Math.min(...Js), hi = Math.max(...Js);
+  const fr = v => 0.08 + 0.92 * (v - lo) / (hi - lo + 1e-9);
+  const aM = seg(u, 0.1, 0.4), jm = P.J + (P.J_next - P.J) * ease(seg(u, 2.2, 2.9));
+  ctx.save(); ctx.globalAlpha *= aM; ctx.fillStyle = '#f4f4f5'; rr(b.x + 2, b.y + b.h + 7, b.w - 4, 3, 1.5); ctx.fill();
+  ctx.fillStyle = mix('#a1a1aa', C.em, seg(u, 2.2, 2.9)); rr(b.x + 2, b.y + b.h + 7, (b.w - 4) * fr(jm), 3, 1.5); ctx.fill(); ctx.restore();
+}
+const pbox = (r, k) => ({ x: X0 + k * (PANEL.w + GAP), y: ROWY(r), w: PANEL.w, h: PANEL.h });
+
+/* ---------- part 1: filmstrip ---------- */
+function part1(t) {
+  ENVS.forEach((env, r) => {
+    for (let k = 0; k < NP; k++) {
+      const b = pbox(r, k), u = t - r * ROFF - k * PD;
+      card(b, k === 0 ? 1 : 0.55 + 0.45 * seg(u, -0.1, 0.2));
+      if (u <= -0.05) continue;
+      const pop = ease(seg(u, -0.05, 0.25));
+      ctx.save(); ctx.globalAlpha *= pop; panel(env, k, b, u); ctx.restore();
+      /* hand-off to the next panel */
+      if (k < NP - 1) {
+        const a = [b.x + b.w + 6, b.y + b.h / 2], e = [b.x + b.w + GAP - 6, b.y + b.h / 2], v = seg(u, 2.85, 3.1);
+        if (v > 0) { polyline([a, add(a, mul(sub(e, a), ease(v)))], C.em, 1.8, [], 1); if (v > 0.8) arrowHead(a, e, C.em, 7, 1); }
+      }
+    }
+  });
+}
+
+/* ---------- part 1 coda (?run=1): one dash across the row, afterimages stay behind ---------- */
+const GHOST = ['#a7f3d0', '#6ee7b7', '#34d399', '#10b981', '#059669', '#047857'];   // left (old) -> right (new)
+function runRow(env, r, t) {
+  const u = t - (RUN_T0 + r * ROFF), dim = seg(u, -0.3, 0);
+  if (dim <= 0) return;
+  for (let k = 0; k < NP; k++) {
+    const b = pbox(r, k);
+    ctx.save(); ctx.globalAlpha *= 0.78 * dim; ctx.fillStyle = '#fff'; rr(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1, 11.5); ctx.fill(); ctx.restore();
+  }
+  if (u <= 0) return;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, ROWY(r) + 1, 1280, PANEL.h - 2); ctx.clip();
+  const P = DD[env].panels[NP - 1], sx = PANEL.w / DD[env].PW;
+  const S = P.sprites.filter(z => z.roll === 'res').sort((a, b) => a.t - b.t), n = S.length;
+  const x0 = X0 + 6, x1 = X0 + NP * PANEL.w + (NP - 1) * GAP - 6, wEnd = S[n - 1].rect[2] * sx;
+  const pose = p => { const s = S[Math.round(p * (n - 1))], q = s.rect; return { q, x: x0 + p * (x1 - x0 - wEnd), y: ROWY(r) + q[5] * sx, w: q[2] * sx, h: q[3] * sx }; };
+  const draw = (img, o, alpha) => { ctx.save(); ctx.globalAlpha *= alpha; ctx.drawImage(img, o.q[0], o.q[1], o.q[2], o.q[3], o.x, o.y, o.w, o.h); ctx.restore(); };
+  const p = seg(u, 0, RUN_D), NG = 16;
+  for (let g = 0; g < NG; g++) {
+    const pg = g / NG; if (pg >= p) break;
+    const age = (p - pg) * RUN_D + Math.max(0, u - RUN_D);
+    const ci = Math.min(GHOST.length - 1, Math.floor(pg * GHOST.length));
+    draw(IMG[`${env}/gh${ci}`], pose(pg), 0.3 + 0.5 * Math.exp(-age / 0.22));
+  }
+  const o = pose(p);
+  if (u < RUN_D) {                                   /* speed streaks behind the runner */
+    [0.3, 0.55, 0.8].forEach((fy, i) => {
+      const y = o.y + o.h * fy, xa = o.x - 70 - 18 * i, g = ctx.createLinearGradient(xa, 0, o.x + 4, 0);
+      g.addColorStop(0, 'rgba(5,150,105,0)'); g.addColorStop(1, 'rgba(5,150,105,0.55)');
+      ctx.save(); ctx.strokeStyle = g; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(xa, y); ctx.lineTo(o.x + 4, y); ctx.stroke(); ctx.restore();
+    });
+  }
+  ctx.save(); ctx.shadowColor = C.em; ctx.shadowBlur = u < RUN_D ? 12 : 6;
+  draw(IMG[`${env}/spg${NP - 1}`], o, 1); ctx.restore();
+  ctx.restore();
+}
+
+/* ---------- part 2: fold each row into one card, then burst into many clips ---------- */
+const GC = 8, TILE = { w: 140, h: 87.5 }, TG = 12, TX0 = (1280 - (GC * TILE.w + (GC - 1) * TG)) / 2;
+const tbox = (r, c) => ({ x: TX0 + c * (TILE.w + TG), y: ROWY(r) + (PANEL.h - TILE.h) / 2 + 12, w: TILE.w, h: TILE.h });
+function clip(env, c, b, t, alpha) {
+  const cl = DD[env].clips[c], img = IMG[`${env}/g${c}`];
+  const f = Math.floor((t * 15 + c * 5) % cl.n), fx = (f % cl.cols) * DD[env].GW, fy = Math.floor(f / cl.cols) * DD[env].GH;
+  ctx.save(); ctx.globalAlpha *= alpha; rr(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1, 9); ctx.clip();
+  ctx.drawImage(img, fx, fy, DD[env].GW, DD[env].GH, b.x, b.y, b.w, b.h); ctx.restore();
+}
+function part2(t) {
+  ENVS.forEach((env, r) => {
+    const fold = easeIO(seg(t, 0.8 + r * 0.08, 1.8 + r * 0.08));
+    const burst = seg(t, 2.4 + r * 0.1, 3.6 + r * 0.1);
+    /* filmstrip panels slide into a deck at the first slot */
+    if (burst < 0.05) {
+      for (let k = NP - 1; k >= 0; k--) {
+        const b0 = pbox(r, k), b1 = pbox(r, 0), off = (NP - 1 - k) * 3 * fold;
+        const b = { x: b0.x + (b1.x - b0.x) * fold + off, y: b0.y - off, w: b0.w, h: b0.h };
+        card(b, 1); panel(env, k, b, 99);
+      }
+    }
+    /* burst: 8 clips fly out of the deck */
+    if (burst > 0) {
+      const deck = pbox(r, 0);
+      for (let c = GC - 1; c >= 0; c--) {
+        const v = pop(clamp((burst - c * 0.05) / 0.7, 0, 1)), tb = tbox(r, c);
+        const b = { x: deck.x + (tb.x - deck.x) * v, y: deck.y + (tb.y - deck.y) * v, w: deck.w + (tb.w - deck.w) * Math.min(v, 1), h: deck.h + (tb.h - deck.h) * Math.min(v, 1) };
+        card(b, 1, 0.8); clip(env, c, b, t, 1);
+      }
+      if (burst < 0.3) { ctx.save(); ctx.globalAlpha *= 1 - burst / 0.3; card(deck, 1); panel(env, NP - 1, deck, 99); ctx.restore(); }
+    }
+  });
+}
+
+function render(t) {
+  ctx.clearRect(0, 0, 1280, 720); ctx.drawImage(DOTS, 0, 0, 1280, 720);
+  ctx.save();
+  if (PART === '1') { ctx.globalAlpha = Math.min(seg(t, 0, 0.4), 1 - seg(t, D1 - 0.5, D1)); part1(t); if (RUN) ENVS.forEach((env, r) => runRow(env, r, t)); }
+  else if (PART === '2') { ctx.globalAlpha = 1 - seg(t, D2 - 0.5, D2); part2(t); }
+  else if (t < D1) { ctx.globalAlpha = seg(t, 0, 0.4); part1(t); }
+  else { ctx.globalAlpha = 1 - seg(t, DUR - 0.5, DUR); part2(t - D1); }
+  ctx.restore();
+}
+let DOTS;
+(async function init() {
+  const jobs = [];
+  ENVS.forEach(env => {
+    for (let k = 0; k < NP; k++) {
+      jobs.push(load(`assets/${env}/panel${k}_bg.jpg`).then(i => IMG[`${env}/bg${k}`] = i));
+      jobs.push(load(`assets/${env}/panel${k}_sprites.png`).then(i => {
+        IMG[`${env}/sp${k}`] = i; IMG[`${env}/spg${k}`] = tint(i, '#059669', 0.5);
+        if (k === NP - 1) GHOST.forEach((c, j) => IMG[`${env}/gh${j}`] = tint(i, c, 0.85));
+      }));
+    }
+    for (let c = 0; c < GC; c++) jobs.push(load(`assets/${env}/grid${c}.jpg`).then(i => IMG[`${env}/g${c}`] = i));
+  });
+  await Promise.all(jobs);
+  DOTS = document.createElement('canvas'); DOTS.width = 2560; DOTS.height = 1440;
+  const dx = DOTS.getContext('2d'); dx.fillStyle = '#fff'; dx.fillRect(0, 0, 2560, 1440);
+  for (let x = 2; x < 2560; x += 44) for (let y = 2; y < 1440; y += 44) {
+    const r = Math.hypot((x - 1280) / 1280, (y - 720) / 720), a = 0.7 * clamp((1.25 - r) / 0.5, 0, 1);
+    dx.fillStyle = `rgba(212,212,216,${a})`; dx.beginPath(); dx.arc(x, y, 2.2, 0, 7); dx.fill();
+  }
+  startTimeline(render, DUR);
+})();
+</script>
+</body>
+</html>

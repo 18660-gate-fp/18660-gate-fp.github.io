@@ -1,0 +1,170 @@
+@import 'tailwindcss';
+
+/* =====================================================
+   Design Tokens — Single Source of Truth
+   ===================================================== */
+
+:root {
+  --color-primary: #1a2e8c;
+  --color-hover: #007fff;
+  --color-bg: #fafafa;
+  --color-text: #1f1f1f;
+  --color-heading: #1f1f1f;
+  --color-surface: #ccd0da;
+
+  --font-sans: var(--font-google-sans), system-ui, sans-serif;
+  --font-math: var(--font-noto-math), var(--font-noto-serif), serif;
+
+  --max-width-content: 860px;
+  --max-width-wide: 900px;
+}
+
+@theme {
+  --max-width-content: var(--max-width-content);
+  --max-width-wide: var(--max-width-wide);
+}
+
+/* =====================================================
+   Base Layer — overrides Tailwind Preflight
+   ===================================================== */
+
+@layer base {
+  b,
+  strong {
+    font-weight: bold;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    -moz-text-size-adjust: 100%;
+    -ms-text-size-adjust: 100%;
+    overflow-x: hidden;
+  }
+
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.75;
+    overflow-x: hidden;
+  }
+
+  /* Animated underline for all links */
+  a {
+    color: var(--color-primary);
+    text-decoration: none;
+    background-image: linear-gradient(var(--color-hover), var(--color-hover));
+    background-position: 0% 100%;
+    background-repeat: no-repeat;
+    background-size: 0% 1px;
+    transition:
+      background-size 0.3s ease,
+      color 0.2s ease;
+    padding-bottom: 1px;
+  }
+
+  a:hover {
+    color: var(--color-hover);
+    background-size: 100% 1px;
+  }
+}
+
+/* =====================================================
+   Component Layer — shared patterns not expressible
+   as inline Tailwind utilities
+   ===================================================== */
+
+@layer components {
+  /* Compact UI copy used by animated hover hints. */
+  .interaction-hint {
+    font-size: 13px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    letter-spacing: 0.01em;
+    color: var(--color-text);
+  }
+
+  /* Gradient rule under section headings (requires ::after pseudo-element) */
+  .gradient-underline::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(
+      to right,
+      transparent 0%,
+      var(--color-surface) 15%,
+      var(--color-surface) 85%,
+      transparent 100%
+    );
+    z-index: 1;
+  }
+
+  /* dangerouslySetInnerHTML author / title HTML content */
+  .pub-authors b {
+    font-weight: 600;
+  }
+  .pub-authors u {
+    text-decoration: none;
+  }
+  /* Publication typography — also applied to <button> elements that need
+     the same animated underline as global <a> links */
+  .pub-link {
+    font-family: var(--font-sans);
+    font-weight: 400;
+    text-decoration: none;
+    background-image: linear-gradient(var(--color-hover), var(--color-hover));
+    background-position: 0% 100%;
+    background-repeat: no-repeat;
+    background-size: 0% 1px;
+    transition:
+      background-size 0.3s ease,
+      color 0.2s ease;
+    padding-bottom: 1px;
+  }
+  .pub-link:hover {
+    background-size: 100% 1px;
+  }
+
+  .pub-venue {
+    font-family: var(--font-sans);
+    font-weight: 400;
+    font-style: normal;
+  }
+
+  /* Muted link — dims to 70 % opacity, full on hover */
+  .link-secondary {
+    color: var(--color-text);
+  }
+  .link-secondary:hover {
+    color: var(--color-hover);
+  }
+
+  /* Math typography (Google Noto Sans Math + Noto Serif) */
+  .math {
+    font-family: var(--font-math);
+    font-variant-numeric: lining-nums;
+    letter-spacing: -0.005em;
+  }
+  .math i {
+    font-style: italic;
+  }
+
+  @keyframes svg-draw-line {
+    from {
+      stroke-dashoffset: 1200;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  .svg-draw {
+    stroke-dasharray: 1200;
+    stroke-dashoffset: 0;
+    animation: svg-draw-line 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+}

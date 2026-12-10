@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>SHAC step on HalfCheetah (page 2)</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,400;1,400&display=block" rel="stylesheet" />
+<style>
+html, body { margin: 0; background: #fff; overflow: hidden; }
+canvas#cv { display: block; width: 100%; height: auto; }
+.controls { position: fixed; right: 10px; bottom: 8px; display: flex; gap: 5px; align-items: center;
+  font: 11px/1 system-ui, sans-serif; color: #18181b; background: rgba(255,255,255,.92);
+  border: 1px solid #e4e4e7; border-radius: 9px; padding: 4px 7px; box-shadow: 0 2px 10px rgba(9,9,11,.08); }
+.controls button { font: inherit; border: 1px solid #e4e4e7; background: #fff; border-radius: 6px; padding: 3px 7px; cursor: pointer; }
+.controls input[type=range] { width: 140px; accent-color: #e11d48; }
+</style>
+</head>
+<body>
+<canvas id="cv" width="2480" height="660"></canvas>
+<div class="controls" id="controls"></div>
+<script src="data.js"></script>
+<script>
+/* Page 2 of the 18660 deck: shac-cheetah/shac_cheetah_once.gif. One real SHAC update on Brax HalfCheetah, as one row:
+   thumb  the current policy runs; the window [a, b] of H steps is boxed
+   big    the window, zoomed: poses every 4 steps; at the window end the critic's gradient (rose, ∇V_φ) and the true
+          gradient of the remaining return (grey dashed, ∇V), both w.r.t. the body's velocity
+   right  the policy after the SHAC step ĝ (rose) vs before (faint grey), with ΔJ; the dashed loop sends it back.
+   Rewritten 2026-12-02 from the deck GIF and fragments of the deleted project/demo/fig3_cheetah.html (its SHAC row).
+
+   data.js (window.DEMO) and the images next to this file come from slides/scripts/make_shac_cheetah.py:
+     W, H            size of bg.jpg (the whole scene, robot removed)
+     T, H_win, a, b  rollout length, window length, the boxed window
+     cur, shac       { rects: [sx, sy, sw, sh, dx, dy] per step 0..T, com: [x, y] per step }, sprites in
+                     sprites_cur.png / sprites_shac.png (before / after the SHAC step); dx, dy, com are bg pixels
+     arrow           { dir_critic: [x, y], dir_true: [x, y], cos }  unit 2-D directions at step b (screen y down)
+     dJ              return change of the SHAC step on the shown start
+   URL: ?u=0..1 renders the single frame at t = u * DUR (no controls). GIF: 158 frames at u = i / 157, 15 fps. */
+
+/* ---------- helpers ---------- */
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+const ease = x => 1 - Math.pow(1 - x, 3);
+const add = (a, b) => [a[0] + b[0], a[1] + b[1]], sub = (a, b) => [a[0] - b[0], a[1] - b[1]], mul = (a, k) => [a[0] * k, a[1] * k];
+const norm2 = a => { const l = Math.hypot(a[0], a[1]) || 1; return [a[0] / l, a[1] / l]; };
+const load = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+
+const D = window.DEMO;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const C = { ink: '#18181b', line: '#e4e4e7', gray: '#71717a', rose: '#e11d48', em: '#059669' };
+const MATH = 'italic 17px "Noto Serif", "STIX Two Text", serif';
+const DUR = 10.5;
+/* the original page drew this row on a 1280 x 720 stage; the deck GIF is its (20, 12) .. (1260, 342) crop */
+const R = { thumb: { x: 26, y: 96, w: 236, h: 150 }, big: { x: 318, y: 18, w: 520, h: 290 }, right: { x: 896, y: 44, w: 358, h: 238 }, loopY: 330 };
+let BG, SH = {}, DOTS, FULL_T, FULL_R, ZOOM;
+
+/* ---------- primitives ---------- */
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function card(b, alpha = 1) {
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.shadowColor = 'rgba(9,9,11,0.09)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 3;
+  ctx.fillStyle = '#fff'; rr(b.x, b.y, b.w, b.h, 12); ctx.fill(); ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+}
+function polyline(pts, color, w, dash = [], alpha = 1) {
+  if (pts.length < 2 || alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash(dash);
+  ctx.beginPath(); ctx.moveTo(...pts[0]); pts.slice(1).forEach(p => ctx.lineTo(...p)); ctx.stroke(); ctx.restore();
+}
+function arrow(a, b, color, w, alpha = 1, dash = []) {
+  if (alpha <= 0 || Math.hypot(...sub(b, a)) < 1) return;
+  const d = norm2(sub(b, a)), n = [-d[1], d[0]], s = 5 + 2.2 * w, tip = sub(b, mul(d, s * 0.6));
+  polyline([a, tip], color, w, dash, alpha);
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(...b);
+  ctx.lineTo(...add(sub(b, mul(d, s)), mul(n, s * 0.5))); ctx.lineTo(...sub(sub(b, mul(d, s)), mul(n, s * 0.5))); ctx.closePath(); ctx.fill(); ctx.restore();
+}
+function label(p, text, color, alpha, sub_) {
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.fillStyle = color; ctx.font = MATH; ctx.textBaseline = 'middle';
+  ctx.fillText(text, p[0], p[1]);
+  if (sub_) { const w = ctx.measureText(text).width; ctx.font = MATH.replace('17px', '11px'); ctx.fillText(sub_, p[0] + w + 1, p[1] + 6); }
+  ctx.restore();
+}
+function pill(p, text, color, alpha) {                       /* p = top-right corner */
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.font = MATH.replace('17px', '15px');
+  const w = ctx.measureText(text).width + 26, h = 28;
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = color; ctx.lineWidth = 1.2; rr(p[0] - w, p[1], w, h, 14); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.fillText(text, p[0] - w + 13, p[1] + h / 2 + 1); ctx.restore();
+}
+function beam(pts, p, color, len, w) {                      /* a short bright piece travelling along pts, p = 0..1 */
+  if (p <= 0 || p >= 1) return;
+  const L = []; let acc = 0; pts.forEach((q, i) => { if (i) acc += Math.hypot(...sub(q, pts[i - 1])); L.push(acc); });
+  const e = p * (acc + len), s = e - len, out = [];
+  const at = d => { const i = Math.max(1, L.findIndex(x => x >= d)); const k = (d - L[i - 1]) / (L[i] - L[i - 1] || 1); return add(pts[i - 1], mul(sub(pts[i], pts[i - 1]), k)); };
+  out.push(at(clamp(s, 0, acc))); pts.forEach((q, i) => { if (L[i] > s && L[i] < e) out.push(q); }); out.push(at(clamp(e, 0, acc)));
+  polyline(out, color, w, [], 1);
+}
+
+/* ---------- the scene: a source rectangle of the bg image shown inside a card ---------- */
+function union(rects) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  rects.forEach(r => { x0 = Math.min(x0, r[4]); y0 = Math.min(y0, r[5]); x1 = Math.max(x1, r[4] + r[2]); y1 = Math.max(y1, r[5] + r[3]); });
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+function fit(src, box, pad) {                                /* source rect with box's aspect ratio around src, padded */
+  const cx = src.x + src.w / 2, cy = src.y + src.h / 2, ar = box.w / box.h;
+  let w = src.w * (1 + 2 * pad), h = src.h * (1 + 2 * pad);
+  if (w / h > ar) h = w / ar; else w = h * ar;
+  w = Math.min(w, D.W); h = w / ar;
+  const x = clamp(cx - w / 2, 0, D.W - w), y = clamp(cy - h / 2, 0, Math.max(0, D.H - h));
+  return { x, y, w, h, s: box.w / w, box };
+}
+const M = (V, p) => [V.box.x + (p[0] - V.x) * V.s, V.box.y + (p[1] - V.y) * V.s];
+function scene(V, draw) {
+  const b = V.box; ctx.save(); rr(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1, 11.5); ctx.clip();
+  ctx.drawImage(BG, V.x, V.y, V.w, V.h, b.x, b.y, b.w, b.h); draw(); ctx.restore();
+}
+function sprite(V, roll, t, alpha) {
+  const r = D[roll].rects[t]; if (!r || alpha <= 0) return;
+  const p = M(V, [r[4], r[5]]);
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.drawImage(SH[roll], r[0], r[1], r[2], r[3], p[0], p[1], r[2] * V.s, r[3] * V.s); ctx.restore();
+}
+
+/* ---------- one SHAC update ---------- */
+function render(t) {
+  const { a, b } = D, A = D.arrow;
+  ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.clearRect(0, 0, 1240, 330); ctx.drawImage(DOTS, 0, 0, 1240, 330);
+  ctx.translate(-20, -12);
+  ctx.save(); ctx.globalAlpha = seg(t, 0, 0.4);
+  card(R.thumb); card(R.big); card(R.right);
+
+  /* thumb: the current policy runs up to the window end; the window gets boxed */
+  const tp = Math.round(seg(t, 0.2, 1.6) * b), aBox = ease(seg(t, 1.5, 1.9));
+  const wr = union(D.cur.rects.slice(a, b + 1)), w0 = M(FULL_T, [wr.x, wr.y]), w1 = M(FULL_T, [wr.x + wr.w, wr.y + wr.h]);
+  const box = { x: w0[0] - 10, y: w0[1] - 8, w: w1[0] - w0[0] + 20, h: w1[1] - w0[1] + 16 };
+  scene(FULL_T, () => {
+    sprite(FULL_T, 'cur', tp, 1);
+    if (aBox > 0) { ctx.save(); ctx.globalAlpha *= aBox; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; rr(box.x, box.y, box.w, box.h, 5); ctx.stroke(); ctx.restore(); }
+  });
+
+  /* zoom: box -> big card */
+  const aZ = ease(seg(t, 2.0, 2.5));
+  polyline([[box.x + box.w, box.y], [R.big.x, R.big.y + 10]], '#d4d4d8', 1, [4, 4], aZ);
+  polyline([[box.x + box.w, box.y + box.h], [R.big.x, R.big.y + R.big.h - 10]], '#d4d4d8', 1, [4, 4], aZ);
+
+  /* big: the window, poses every 4 steps, then the two gradients at its end */
+  const kw = Math.round(a + seg(t, 2.4, 3.6) * (b - a)), pe = M(ZOOM, D.cur.com[b]), LA = 92;
+  const aT = ease(seg(t, 3.9, 4.3)), aC = ease(seg(t, 4.2, 4.6));
+  if (aZ > 0) {
+    ctx.save(); ctx.globalAlpha *= aZ;
+    scene(ZOOM, () => {
+      for (let k = a; k < kw; k += 4) sprite(ZOOM, 'cur', k, 0.22 + 0.25 * (k - a) / (b - a));
+      sprite(ZOOM, 'cur', kw, 1);
+    });
+    const et = add(pe, mul(A.dir_true, LA * aT)), ec = add(pe, mul(A.dir_critic, LA * aC));
+    arrow(pe, et, '#ffffff', 6, aT * 0.9); arrow(pe, et, C.gray, 2.4, aT, [6, 4]);
+    arrow(pe, ec, '#ffffff', 6.5, aC * 0.9); arrow(pe, ec, C.rose, 3, aC);
+    label(add(et, mul(A.dir_true, 14)).map((v, i) => v - (i ? 0 : 12)), '∇V', C.gray, aT);
+    label(add(ec, mul(A.dir_critic, 14)).map((v, i) => v - (i ? 0 : 12)), '∇V', C.rose, aC, 'φ');
+    if (aT > 0) { ctx.save(); ctx.globalAlpha *= aT; ctx.fillStyle = '#fff'; ctx.strokeStyle = C.rose; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(...pe, 6, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); }
+    ctx.restore();
+  }
+
+  /* big -> right: the SHAC step ĝ */
+  const aU = ease(seg(t, 5.6, 6.0)), ua = [R.big.x + R.big.w + 10, R.right.y + R.right.h / 2], ub = [R.right.x - 10, ua[1]];
+  arrow(ua, add(ua, mul(sub(ub, ua), aU)), C.ink, 2.6, aU);
+  label([ua[0] + 14, ua[1] - 22], 'ĝ', C.ink, aU);
+
+  /* right: after the step (rose) vs before (faint grey) */
+  const t2 = 6.4, ks = Math.round(seg(t, t2 - 0.3, t2 + 1.6) * D.T), aR = seg(t, t2 - 0.4, t2);
+  scene(FULL_R, () => {
+    if (aR <= 0) return;
+    for (let k = 0; k <= ks; k += 4) sprite(FULL_R, 'cur', k, 0.1 * aR);
+    for (let k = 0; k < ks; k += 4) sprite(FULL_R, 'shac', k, (0.25 + 0.35 * k / D.T) * aR);
+    sprite(FULL_R, 'shac', ks, aR);
+  });
+  pill([R.right.x + R.right.w - 12, R.right.y + 12], `ΔJ = ${D.dJ > 0 ? '+' : '−'}${Math.abs(D.dJ).toFixed(1)}`, D.dJ > 0 ? C.em : C.rose, ease(seg(t, t2 + 1.6, t2 + 2.0)));
+
+  /* loop: the update goes back into the simulation */
+  const y = R.loopY, x0 = R.right.x + R.right.w / 2, x1 = R.thumb.x + R.thumb.w / 2, q = 18;
+  const y0 = R.right.y + R.right.h + 4, y1 = R.thumb.y + R.thumb.h + 6;
+  const lp = [[x0, y0], [x0, y - q]];
+  for (let i = 1; i <= 6; i++) { const g = i / 6 * Math.PI / 2; lp.push([x0 - q + q * Math.cos(g), y - q + q * Math.sin(g)]); }
+  lp.push([x1 + q, y]);
+  for (let i = 1; i <= 6; i++) { const g = Math.PI / 2 + i / 6 * Math.PI / 2; lp.push([x1 + q + q * Math.cos(g), y - q + q * Math.sin(g)]); }
+  lp.push([x1, y1]);
+  const aL = seg(t, 8.4, 8.6);
+  polyline(lp, '#d4d4d8', 1.3, [4, 4], aL);
+  if (aL > 0.5) arrow(lp[lp.length - 2], lp[lp.length - 1], '#a1a1aa', 1.4, aL);
+  beam(lp, seg(t, 8.5, 9.2), D.dJ > 0 ? C.em : C.rose, 90, 3);
+  ctx.restore();
+}
+
+/* ---------- timeline (?u= freezes one frame for capture) ---------- */
+function startTimeline() {
+  const qs = new URLSearchParams(location.search), boxEl = document.getElementById('controls');
+  if (qs.has('u')) { boxEl.remove(); render(clamp(+qs.get('u'), 0, 1) * DUR); return; }
+  if (qs.get('clean') === '1') boxEl.style.display = 'none';
+  let t = 0, playing = true, last = performance.now();
+  boxEl.innerHTML = '<button id="pp">Pause</button><input id="sc" type="range" min="0" max="1000" value="0">';
+  const pp = boxEl.querySelector('#pp'), sc = boxEl.querySelector('#sc');
+  pp.onclick = () => { playing = !playing; pp.textContent = playing ? 'Pause' : 'Play'; last = performance.now(); };
+  sc.oninput = () => { t = sc.value / 1000 * DUR; render(t); };
+  (function tick(now) {
+    if (playing) { t = (t + (now - last) / 1000) % (DUR + 2); sc.value = Math.round(Math.min(t, DUR) / DUR * 1000); render(Math.min(t, DUR)); }
+    last = now; requestAnimationFrame(tick);
+  })(performance.now());
+}
+function tint(img, color, amt) {
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-atop'; x.globalAlpha = amt; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height); return c;
+}
+(async function init() {
+  let cur, shac;
+  [BG, cur, shac] = await Promise.all(['bg.jpg', 'sprites_cur.png', 'sprites_shac.png'].map(load));
+  await document.fonts.load(MATH);
+  SH.cur = cur; SH.shac = tint(shac, C.rose, 0.42);
+  const all = union([...D.cur.rects, ...D.shac.rects]);
+  FULL_T = fit(all, R.thumb, 0.04); FULL_R = fit(all, R.right, 0.06);
+  ZOOM = fit(union(D.cur.rects.slice(D.a, D.b + 1)), R.big, 0.3);
+  DOTS = document.createElement('canvas'); DOTS.width = 2480; DOTS.height = 660;
+  const dx = DOTS.getContext('2d'); dx.fillStyle = '#fff'; dx.fillRect(0, 0, 2480, 660);
+  for (let x = 2 - 40; x < 2480; x += 44) for (let y = 2 - 24; y < 660; y += 44) {   /* same dot grid as the full stage */
+    const gx = x + 40, gy = y + 24, r = Math.hypot((gx - 1280) / 1280, (gy - 720) / 720), al = 0.7 * clamp((1.25 - r) / 0.5, 0, 1);
+    dx.fillStyle = `rgba(212,212,216,${al})`; dx.beginPath(); dx.arc(x, y, 2.2, 0, 7); dx.fill();
+  }
+  startTimeline();
+})();
+</script>
+</body>
+</html>

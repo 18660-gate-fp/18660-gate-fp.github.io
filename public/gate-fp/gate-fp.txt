@@ -1,0 +1,7 @@
+@misc{chen2026gatefp,
+  title  = {Which Terminal Value-Gradient Errors Harm Policy Updates? Analysis and Safety-Gated Subspace Calibration},
+  author = {Shane Chen},
+  year   = {2026},
+  note   = {Carnegie Mellon University, 18-660 Optimization Course Project},
+  url    = {https://shxingch.github.io/gate-fp}
+}
