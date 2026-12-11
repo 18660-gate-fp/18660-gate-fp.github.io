@@ -20,7 +20,7 @@ function SectionTitle({ id, children }: { id: string; children: string }) {
   return (
     <h2
       id={id}
-      className="scroll-mt-14 border-b border-[#e2e2e3] pb-2.5 text-[22px] font-normal tracking-[-0.02em] text-[#3c3c43]"
+      className="scroll-mt-14 border-b border-[#e2e2e3] pb-2.5 text-[20px] font-normal tracking-[-0.02em] text-[#3c3c43]"
     >
       {children}
     </h2>
@@ -41,13 +41,13 @@ export default function GateFpPage() {
               <br className="hidden sm:inline" />
               Diagnosing and Gating Critic Errors in Short-Horizon Policy Optimization
             </h1>
-            <p className="mt-3 text-[16.5px] font-normal text-[#67676c] sm:text-[18px]">
+            <p className="mt-3 text-[15px] font-normal text-[#67676c]">
               Safety-Gated Forward-Probe Subspace Calibration (Gate-FP)
             </p>
 
-            <div className="mt-5 text-[14.5px] text-[#67676c]">
+            <div className="mt-5 text-[13.5px] text-[#67676c]">
               <div className="font-medium text-[#3c3c43]">Shane Chen</div>
-              <div className="mt-0.5 text-[13.5px] text-[#67676c]">18-660 Final Project</div>
+              <div className="mt-0.5">18-660 Final Project</div>
             </div>
 
             <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
@@ -82,7 +82,7 @@ export default function GateFpPage() {
         <BlurFade>
           <section className="space-y-4">
             <SectionTitle id="abstract">Abstract</SectionTitle>
-            <p className="text-[15.5px] leading-[1.82] text-[#3c3c43]">
+            <p className="text-[15px] leading-[1.8] text-[#3c3c43]">
               Short-window policy optimization through differentiable dynamics (e.g., SHAC) replaces
               tail returns with a learned value critic{' '}
               <span className="math">
@@ -152,7 +152,7 @@ export default function GateFpPage() {
                   className="block aspect-[1240/330] w-full border-0"
                 />
               </div>
-              <figcaption className="text-[13px] leading-relaxed text-[#67676c]">
+              <figcaption className="text-[13.5px] leading-relaxed text-[#67676c]">
                 A selected gate-triggered SHAC update on Brax HalfCheetah (window [64, 80]): the
                 critic&apos;s terminal velocity gradient points nearly opposite to the exact adjoint
                 (cos = −0.98), and the SHAC step drops return by{' '}
@@ -277,16 +277,16 @@ export default function GateFpPage() {
                   key={pair.id}
                   className="flex flex-col justify-between space-y-2 rounded-xl border border-[#e2e2e3] bg-white p-2.5"
                 >
-                  <div className="flex items-baseline justify-between gap-1.5 text-[12.5px]">
+                  <div className="flex items-baseline justify-between gap-1.5 text-[13.5px]">
                     <span className="font-medium text-[#3c3c43]">{pair.name}</span>
-                    <span className="shrink-0 text-[11.5px] font-medium text-[#3451b2] tabular-nums">
+                    <span className="shrink-0 text-[12px] font-medium text-[#3451b2] tabular-nums">
                       {pair.delta.split(' ')[0]}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-2 gap-1.5">
                     <div className="overflow-hidden rounded-lg border border-[#e2e2e3] bg-white">
-                      <div className="flex items-center justify-between border-b border-[#e2e2e3] bg-[#fafafa] px-2 py-1 text-[10.5px]">
+                      <div className="flex items-center justify-between border-b border-[#e2e2e3] bg-[#fafafa] px-2 py-1 text-[12px]">
                         <span className="font-medium text-[#d5393e]">SHAC</span>
                         <span className="text-[#67676c] tabular-nums">{pair.shacMetric.split(' ')[0]}</span>
                       </div>
@@ -298,7 +298,7 @@ export default function GateFpPage() {
                     </div>
 
                     <div className="overflow-hidden rounded-lg border border-[#c9cdf5] bg-white">
-                      <div className="flex items-center justify-between border-b border-[#c9cdf5]/70 bg-[#e9eaff]/45 px-2 py-1 text-[10.5px]">
+                      <div className="flex items-center justify-between border-b border-[#c9cdf5]/70 bg-[#e9eaff]/45 px-2 py-1 text-[12px]">
                         <span className="font-medium text-[#3451b2]">Gate-FP</span>
                         <span className="font-medium text-[#3451b2] tabular-nums">
                           {pair.oursMetric.split(' ')[0]}
