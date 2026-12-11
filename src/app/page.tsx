@@ -49,7 +49,7 @@ export default function GateFpPage() {
 
             <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
               <a
-                href="/gate-fp/gate-fp-report.pdf"
+                href="/report.pdf"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="bg-none hover:bg-none inline-flex items-center rounded-full bg-[#3451b2] px-4 py-1.5 text-[13.5px] font-medium text-white transition-colors hover:bg-[#5672cd] hover:text-white"
