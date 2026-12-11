@@ -43,7 +43,8 @@ export default function GateFpPage() {
             </p>
 
             <div className="mt-5 text-[14.5px] text-[#67676c]">
-              <span className="font-medium text-[#3c3c43]">Shane Chen</span>
+              <div className="font-medium text-[#3c3c43]">Shane Chen</div>
+              <div className="mt-0.5 text-[13.5px] text-[#67676c]">18-660 Final Project</div>
             </div>
 
             <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
