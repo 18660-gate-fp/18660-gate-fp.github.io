@@ -33,7 +33,7 @@ export default function GateFpPage() {
       <FloatingSectionNav />
 
       {/* Minimal Light Header / Title */}
-      <header id="overview" className="mx-auto w-full max-w-[920px] px-5 pt-12 pb-10 sm:pt-16">
+      <header id="overview" className="mx-auto w-full max-w-[920px] px-5 pt-12 pb-8 sm:pt-14">
         <BlurFade>
           <div className="text-center">
             <h1 className="mx-auto max-w-[880px] text-[22px] font-normal leading-[1.26] tracking-[-0.025em] text-[#3c3c43] sm:text-[28px]">
@@ -41,16 +41,13 @@ export default function GateFpPage() {
               <br className="hidden sm:inline" />
               Diagnosing and Gating Critic Errors in Short-Horizon Policy Optimization
             </h1>
-            <p className="mt-3 text-[15px] font-normal text-[#67676c]">
-              Safety-Gated Forward-Probe Subspace Calibration (Gate-FP)
-            </p>
 
-            <div className="mt-5 text-[13.5px] text-[#67676c]">
+            <div className="mt-4 space-y-0.5 text-[13.5px] text-[#67676c]">
               <div className="font-medium text-[#3c3c43]">Shane Chen</div>
-              <div className="mt-0.5">18-660 Final Project</div>
+              <div>18-660 Final Project</div>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               <a
                 href="/report.pdf"
                 target="_blank"
