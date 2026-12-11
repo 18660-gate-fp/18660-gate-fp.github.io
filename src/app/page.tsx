@@ -36,7 +36,7 @@ export default function GateFpPage() {
       <header id="overview" className="mx-auto w-full max-w-[840px] px-5 pt-12 pb-10 sm:pt-16">
         <BlurFade>
           <div className="text-center">
-            <h1 className="mx-auto max-w-[780px] text-[27px] font-normal leading-[1.24] tracking-[-0.025em] text-[#3c3c43] sm:text-[36px]">
+            <h1 className="mx-auto max-w-[820px] text-[24px] font-normal leading-[1.24] tracking-[-0.025em] text-[#3c3c43] sm:text-[31px]">
               Accurate Values, Wrong Gradients: Diagnosing and Gating Critic Errors in Short-Horizon
               Policy Optimization
             </h1>
