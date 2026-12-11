@@ -33,12 +33,13 @@ export default function GateFpPage() {
       <FloatingSectionNav />
 
       {/* Minimal Light Header / Title */}
-      <header id="overview" className="mx-auto w-full max-w-[840px] px-5 pt-12 pb-10 sm:pt-16">
+      <header id="overview" className="mx-auto w-full max-w-[920px] px-5 pt-12 pb-10 sm:pt-16">
         <BlurFade>
           <div className="text-center">
-            <h1 className="mx-auto max-w-[820px] text-[24px] font-normal leading-[1.24] tracking-[-0.025em] text-[#3c3c43] sm:text-[31px]">
-              Accurate Values, Wrong Gradients: Diagnosing and Gating Critic Errors in Short-Horizon
-              Policy Optimization
+            <h1 className="mx-auto max-w-[880px] text-[22px] font-normal leading-[1.26] tracking-[-0.025em] text-[#3c3c43] sm:text-[28px]">
+              Accurate Values, Wrong Gradients:{' '}
+              <br className="hidden sm:inline" />
+              Diagnosing and Gating Critic Errors in Short-Horizon Policy Optimization
             </h1>
             <p className="mt-3 text-[16.5px] font-normal text-[#67676c] sm:text-[18px]">
               Safety-Gated Forward-Probe Subspace Calibration (Gate-FP)
