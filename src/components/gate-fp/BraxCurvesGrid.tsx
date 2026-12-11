@@ -733,11 +733,12 @@ export function BraxCurvesGrid() {
             alignment on late T2 (<span className="math"><i>H</i> = 8, <i>p</i> = 386</span>):
             temporal splitting lifts cosine from 0.19 (SHAC) to 0.93 (<span className="math"><i>U</i><sub>4</sub></span>) vs. 0.08 (Rand-4).{' '}
             <strong className="font-semibold text-[#3c3c43]">(b)</strong> T3 CartPole ablations (8
-            seeds): monotonic gains for <span className="math"><i>K</i> = 2 → 3 → 4</span>, while
-            removing the safety gate or probing a random subspace degrades return.{' '}
+            seeds): monotonic gains for <span className="math"><i>K</i> = 2 → 3 → 4</span>; no gate
+            (−6.6) and rand 3-D (−31.7) at <span className="math"><i>H</i> = 32</span> vs.
+            Gate-FP3 (+1.8) — the no-gate gap is directional, not significant.{' '}
             <strong className="font-semibold text-[#3c3c43]">(c)</strong> Lowering Adam{' '}
             <span className="math"><i>β</i><sub>2</sub></span> from 0.999 to 0.9 cuts late
-            second-moment RMS by 132×, explaining why norm preservation inside Gate-FP is essential.
+            second-moment RMS by 132×, which motivates norm preservation inside Gate-FP.
           </p>
         </div>
       )}

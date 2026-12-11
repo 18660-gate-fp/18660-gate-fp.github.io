@@ -9,9 +9,10 @@ import { ROLLOUT_PAIRS } from '@/components/gate-fp/data';
 import { BlurFade } from '@/components/gate-fp/magic-ui';
 
 export const metadata: Metadata = {
-  title: 'Gate-FP · Which Terminal Value-Gradient Errors Harm Policy Updates?',
+  title:
+    'Gate-FP · Accurate Values, Wrong Gradients: Diagnosing and Gating Critic Errors in Short-Horizon Policy Optimization',
   description:
-    'CMU 18-660 Optimization Course Project: Analysis of terminal value-gradient errors in differentiable simulation and Safety-Gated Forward-Probe Subspace Calibration (Gate-FP).',
+    'Safety-Gated Forward-Probe Subspace Calibration (Gate-FP).',
   authors: [{ name: 'Shane Chen' }],
 };
 
@@ -35,11 +36,12 @@ export default function GateFpPage() {
       <header id="overview" className="mx-auto w-full max-w-[840px] px-5 pt-12 pb-10 sm:pt-16">
         <BlurFade>
           <div className="text-center">
-            <h1 className="mx-auto max-w-[760px] text-[28px] font-normal leading-[1.24] tracking-[-0.025em] text-[#3c3c43] sm:text-[38px]">
-              Which Terminal Value-Gradient Errors Harm Policy Updates?
+            <h1 className="mx-auto max-w-[780px] text-[27px] font-normal leading-[1.24] tracking-[-0.025em] text-[#3c3c43] sm:text-[36px]">
+              Accurate Values, Wrong Gradients: Diagnosing and Gating Critic Errors in Short-Horizon
+              Policy Optimization
             </h1>
             <p className="mt-3 text-[16.5px] font-normal text-[#67676c] sm:text-[18px]">
-              Analysis and Safety-Gated Forward-Probe Subspace Calibration
+              Safety-Gated Forward-Probe Subspace Calibration (Gate-FP)
             </p>
 
             <div className="mt-5 text-[14.5px] text-[#67676c]">
@@ -81,32 +83,38 @@ export default function GateFpPage() {
             <SectionTitle id="abstract">Abstract</SectionTitle>
             <p className="text-[15.5px] leading-[1.82] text-[#3c3c43]">
               Short-window policy optimization through differentiable dynamics (e.g., SHAC) replaces
-              the tail of the return by a learned value network, yet the policy update only sees
-              that network through its <em>state derivative</em> at the window end. We prove that
-              the gradient error is exactly{' '}
-              <span className="math text-[#3451b2]">
-                <i>δ</i> = (1/<i>N</i>) ∑ <i>γ</i><sup><i>b</i></sup> <i>D</i><sub><i>w</i></sub><sup>⊤</sup> <i>e</i><sub><i>w</i></sub>
+              tail returns with a learned value critic{' '}
+              <span className="math">
+                <i>V</i><sub><i>φ</i></sub>
               </span>
-              , establish tight cosine and smoothness ascent bounds for{' '}
-              <span className="math text-[#3451b2]">
-                <i>ρ</i> = ‖<i>δ</i>‖/‖<i>g</i>‖ &lt; 1
-              </span>
-              , prove a near-optimum <span className="math">1/2</span> harm limit that no continuous
-              partial repair can escape, and uncover a systematic late-training critic pullback sign
-              flip (<span className="math text-[#d5393e]"><i>β</i><sup>*</sup> &lt; 0</span>) that pushes
-              harm to 85–96%. Motivated directly by this diagnosis, we introduce{' '}
+              , yet the policy update sees{' '}
+              <span className="math">
+                <i>V</i><sub><i>φ</i></sub>
+              </span>{' '}
+              only through its <em>terminal state derivative</em>{' '}
+              <span className="math">
+                ∇<sub><i>s</i></sub><i>V</i><sub><i>φ</i></sub>
+              </span>{' '}
+              pulled back through the window Jacobian. On linear-quadratic and obstacle testbeds, an
+              accurate value fit (0.04–0.16 relative value error) still produces 0.60–0.74 relative
+              gradient error. We analyze when these derivative errors harm updates and turn that
+              diagnosis into a practical short-window optimizer. Theoretically, we derive an exact
+              per-window error decomposition, prove tight ascent bounds whenever the relative
+              gradient error <span className="math"><i>ρ</i></span> stays below 1, show that harm
+              tends to <span className="math">1/2</span> near an optimum for any continuous partial
+              repair, and construct a linear-system counterexample where smaller per-window errors
+              flip ascent into descent. Empirically, we find that the critic&apos;s pullback flips
+              sign late in training, which drives harm above <span className="math">1/2</span>.
+              Guided by this diagnosis, we propose{' '}
               <strong className="font-medium text-[#3451b2]">
                 Safety-Gated Forward-Probe Subspace Calibration (Gate-FP)
               </strong>
-              : a deployable short-window optimizer that checks each SHAC step with a 2-rollout
-              directional-derivative gate, calibrates a <span className="math"><i>K</i></span>-dimensional
-              temporal subspace (<span className="math"><i>K</i> ∈ {'{2, 3, 4}'}</span>) via
-              forward-only common-random-number probes when the gate triggers, and preserves
-              SHAC&apos;s gradient norm for Adam. Across four core benchmarks and a
-              nine-robot GPU Brax suite up to 17-DoF (20,945 parameters), Gate-FP eliminates
-              catastrophic short-horizon divergence (0/8 vs. up to 8/8 for SHAC), beats both SHAC 2N
-              and tuned BPTT on 5-seed Brax Hopper, and wins 6/6 unstable high-flip Brax tasks while
-              cleanly characterizing its low-flip regime boundary.
+              : it checks SHAC&apos;s direction with two forward rollouts and, only when the check
+              fails, re-weights a low-dimensional temporal subspace with forward-only probes,
+              preserving SHAC&apos;s gradient norm for Adam. Across obstacle, CartPole, 12-D
+              formation, and a nine-robot Brax suite with up to 17 DoF, Gate-FP prevents
+              short-window divergence (0/8 seeds vs. up to 8/8 for SHAC) and outperforms SHAC on 6
+              of 9 Brax tasks, while trailing on 3 stable tasks such as 8-DoF Ant.
             </p>
           </section>
         </BlurFade>
@@ -125,13 +133,14 @@ export default function GateFpPage() {
               <span className="math"><i>H</i> = 8</span>), relative value error is only 4–16% while
               terminal gradient error reaches 60–74%. Ascent is guaranteed whenever{' '}
               <span className="math text-[#3451b2]"><i>ρ</i> &lt; 1</span> (mean harm 0.006 across
-              264 cells), but near a maximizer nonvanishing critic error drives{' '}
+              264 of 440 T2 points with <span className="math"><i>ρ</i> &lt; 1</span>), but near a
+              maximizer nonvanishing critic error drives{' '}
               <span className="math"><i>ρ</i> ~ 1/<i>ε</i></span> and pushes harm to{' '}
               <span className="math">1/2</span> for any partial repair. Late in training, the critic
               pullback systematically flips sign (
-              <span className="math text-[#d5393e]"><i>β</i><sup>*</sup> &lt; 0</span> in 100% of
-              measured <span className="math"><i>H</i> = 32</span> batches), driving harm to 85–96%
-              and causing SHAC to step downhill.
+              <span className="math text-[#d5393e]"><i>β</i><sup>*</sup> &lt; 0</span> in every
+              late-training <span className="math"><i>H</i> = 32</span> batch), driving harm to
+              85–96% and causing SHAC to step downhill.
             </p>
 
             <figure className="space-y-2">
@@ -143,10 +152,10 @@ export default function GateFpPage() {
                 />
               </div>
               <figcaption className="text-[13px] leading-relaxed text-[#67676c]">
-                A single real SHAC update on Brax HalfCheetah (<span className="math"><i>b</i> = 64</span>):
-                the critic gradient <span className="math">∇<i>V</i><sub><i>φ</i></sub></span> opposes
-                the true remaining-return gradient <span className="math">∇<i>V</i></span> (cos = −0.55),
-                causing SHAC to step downhill (<span className="math">Δ<i>J</i> = −16.4</span>).
+                A selected gate-triggered SHAC update on Brax HalfCheetah (window [64, 80]): the
+                critic&apos;s terminal velocity gradient points nearly opposite to the exact adjoint
+                (cos = −0.98), and the SHAC step drops return by{' '}
+                <span className="math">Δ<i>J</i> = −47.5</span>.
               </figcaption>
             </figure>
 
@@ -170,7 +179,7 @@ export default function GateFpPage() {
               </span>{' '}
               using a 2-rollout central-difference probe{' '}
               <span className="math text-[#3451b2]">
-                <i>κ̂</i><sub>1</sub> = [<i>J</i><sub><i>S</i></sub>(<i>θ</i> + <i>h u</i>) − <i>J</i><sub><i>S</i></sub>(<i>θ</i> − <i>h u</i>)] / 2<i>h</i>
+                <i>κ̂</i><sub>1</sub> = [<i>J</i><sub><i>S</i></sub>(<i>θ</i> + <i>h u</i>) − <i>J</i><sub><i>S</i></sub>(<i>θ</i> − <i>h u</i>)]/(2<i>h</i>)
               </span>
               . If <span className="math"><i>κ̂</i><sub>1</sub> &gt; 0</span>, SHAC is kept directly.
               Only when <span className="math"><i>κ̂</i><sub>1</sub> ≤ 0</span> does Gate-FP
@@ -185,12 +194,12 @@ export default function GateFpPage() {
                 <i>ĝ</i><sub>FP</sub> = <i>Q κ̂</i>
               </span>{' '}
               back to <span className="math">‖<i>ĝ</i><sub>SHAC</sub>‖</span> so Adam&apos;s
-              second-moment accumulator is never corrupted by full-horizon norm spikes. Because
-              orthogonal projection satisfies{' '}
+              second-moment accumulator is protected from full-horizon norm spikes. Because the exact
+              subspace projection satisfies{' '}
               <span className="math"><i>g</i><sub><i>Q</i></sub>(<i>θ</i><sup>*</sup>) = 0</span>{' '}
-              and is invariant to arbitrary tail sign flips, Gate-FP breaks the{' '}
-              <span className="math">1/2</span> barrier with zero extra backward passes (1.5×
-              wall-clock per step, 8–20× shorter backprop graph than BPTT).
+              and is invariant to arbitrary tail sign flips, the exact subspace projection escapes the{' '}
+              <span className="math">1/2</span> barrier with zero extra backward passes
+              (≈1.4–1.6× per-iteration wall-clock on GPU, 8–20× shorter backprop graph than BPTT).
             </p>
 
             <div className="rounded-xl border border-[#e2e2e3] bg-[#fafafa] px-5 py-4 text-[13.5px] leading-[1.75] text-[#3c3c43]">
@@ -207,7 +216,7 @@ export default function GateFpPage() {
                 <li>
                   Evaluate 2-rollout CRN gate{' '}
                   <span className="math">
-                    <i>κ̂</i><sub>1</sub> = [<i>J</i><sub><i>S</i></sub>(<i>θ</i> + <i>h u</i>) − <i>J</i><sub><i>S</i></sub>(<i>θ</i> − <i>h u</i>)] / 2<i>h</i>
+                    <i>κ̂</i><sub>1</sub> = [<i>J</i><sub><i>S</i></sub>(<i>θ</i> + <i>h u</i>) − <i>J</i><sub><i>S</i></sub>(<i>θ</i> − <i>h u</i>)]/(2<i>h</i>)
                   </span>
                   . If <span className="math"><i>κ̂</i><sub>1</sub> &gt; 0</span>, return{' '}
                   <span className="math"><i>ĝ</i><sub>SHAC</sub></span>.
@@ -240,14 +249,14 @@ export default function GateFpPage() {
             <SectionTitle id="results">Results</SectionTitle>
             <p className="text-[15px] leading-[1.8] text-[#3c3c43]">
               Under strictly paired initializations, batches, Adam optimizers, and critic TD
-              updates, Gate-FP achieves <strong className="font-medium text-[#3451b2]">0/32</strong>{' '}
-              catastrophic divergences across T2, T3 CartPole, T4 12-D formation, and 5-seed Brax
-              Hopper (where SHAC and equal-cost 2N SHAC diverge up to 8/8 seeds), beats both SHAC 2N
-              (+35.3) and tuned BPTT (+30.6 to +41.9) on Brax Hopper, and wins all{' '}
-              <strong className="font-medium text-[#3451b2]">6/6</strong> high-flip Brax contact and
-              manipulation tasks—including +914.0 (+85.2%) on 17-DoF HumanoidStandup—while
-              delimiting its regime boundary on low-flip 8-DoF Ant (15% gate rate) and smooth
-              low-DoF tasks.
+              updates, Gate-FP shows <strong className="font-medium text-[#3451b2]">0/8</strong>{' '}
+              divergence on T2–T4, where SHAC <span className="math"><i>N</i></span> diverges on
+              all three short-window benchmarks and SHAC <span className="math">2<i>N</i></span> on
+              T3 and T4 (up to 8/8 seeds). On 5-seed Brax Hopper it beats SHAC{' '}
+              <span className="math">2<i>N</i></span> (+35.3) and tuned BPTT (+30.6 to +41.9), and
+              it outperforms SHAC on <strong className="font-medium text-[#3451b2]">6 of 9</strong>{' '}
+              Brax tasks (14/15 seeds on the six contact-rich tasks), including +914.0 on
+              HumanoidStandup, while trailing on low-flip Ant and smooth low-DoF tasks.
             </p>
 
             <BraxCurvesGrid />

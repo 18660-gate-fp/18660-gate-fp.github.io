@@ -23,9 +23,10 @@ const notoSerif = Noto_Serif({
 import '../styles/global.css';
 
 export const metadata: Metadata = {
-  title: 'Gate-FP · Which Terminal Value-Gradient Errors Harm Policy Updates?',
+  title:
+    'Gate-FP · Accurate Values, Wrong Gradients: Diagnosing and Gating Critic Errors in Short-Horizon Policy Optimization',
   description:
-    'Analysis and Safety-Gated Forward-Probe Subspace Calibration (Gate-FP).',
+    'Safety-Gated Forward-Probe Subspace Calibration (Gate-FP).',
   authors: [{ name: 'Shane Chen' }],
   robots: 'noindex, nofollow',
 };

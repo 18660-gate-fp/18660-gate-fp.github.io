@@ -26,7 +26,7 @@ export const BRAX_CURVES: BraxCurveEnv[] = [
     params: '20,945',
     seeds: 2,
     category: 'high-dof',
-    deltaLabel: '+914.0 (+85.2%)',
+    deltaLabel: '+914.0 (2/2)',
     trigRate: '55%',
     win: true,
     shac: {
@@ -47,7 +47,7 @@ export const BRAX_CURVES: BraxCurveEnv[] = [
     params: '20,945',
     seeds: 2,
     category: 'high-dof',
-    deltaLabel: '+24.7 (blocks drop)',
+    deltaLabel: '+24.7 (2/2)',
     trigRate: '54%',
     win: true,
     shac: {
@@ -68,7 +68,7 @@ export const BRAX_CURVES: BraxCurveEnv[] = [
     params: '6,151',
     seeds: 2,
     category: 'high-dof',
-    deltaLabel: '+12.5 (2/2 wins)',
+    deltaLabel: '+12.5 (2/2)',
     trigRate: '47%',
     win: true,
     shac: {
@@ -89,7 +89,7 @@ export const BRAX_CURVES: BraxCurveEnv[] = [
     params: '5,702',
     seeds: 3,
     category: 'locomotion',
-    deltaLabel: '+93.6 (peak 153.5)',
+    deltaLabel: '+93.6 (3/3)',
     trigRate: '50%',
     win: true,
     shac: {
@@ -112,7 +112,7 @@ export const BRAX_CURVES: BraxCurveEnv[] = [
     params: '5,123',
     seeds: 3,
     category: 'locomotion',
-    deltaLabel: '+34.1 (4.09m)',
+    deltaLabel: '+34.1 (2/3)',
     trigRate: '50%',
     win: true,
     shac: {
@@ -145,7 +145,7 @@ export const BRAX_CURVES: BraxCurveEnv[] = [
     params: '5,702',
     seeds: 3,
     category: 'locomotion',
-    deltaLabel: '+26.9 (3/3 wins)',
+    deltaLabel: '+26.9 (3/3)',
     trigRate: '51%',
     win: true,
     shac: {
@@ -177,7 +177,7 @@ export const BRAX_CURVES: BraxCurveEnv[] = [
     params: '6,472',
     seeds: 3,
     category: 'boundary',
-    deltaLabel: '−39.5 (low-flip)',
+    deltaLabel: '−39.5 (0/3)',
     trigRate: '15%',
     win: false,
     shac: {
@@ -200,7 +200,7 @@ export const BRAX_CURVES: BraxCurveEnv[] = [
     params: '4,801',
     seeds: 3,
     category: 'boundary',
-    deltaLabel: '−36.5 (smooth)',
+    deltaLabel: '−36.5 (1/3)',
     trigRate: '35%',
     win: false,
     shac: {
@@ -221,7 +221,7 @@ export const BRAX_CURVES: BraxCurveEnv[] = [
     params: '5,058',
     seeds: 3,
     category: 'boundary',
-    deltaLabel: '−0.9 (parity)',
+    deltaLabel: '−0.9 (0/3)',
     trigRate: '51%',
     win: false,
     shac: {
@@ -248,11 +248,11 @@ export interface DiagnosticFigure {
 export const DIAGNOSTIC_FIGURES: DiagnosticFigure[] = [
   {
     id: 'method',
-    label: 'Geometry & Setup',
-    title: 'Window Jacobian Pullback & Directional Repair',
+    label: 'Pipeline',
+    title: 'Gate-FP Four-Stage Pipeline',
     src: '/gate-fp/figures/fig_method.png',
     caption:
-      'A window of H steps ends at s_b, where the critic state derivative ∇_s V_φ is pulled back into policy parameters via D_w^T. Leading repair removes the component of e_w along u_1; oracle repair removes the component along D_w g (overlap ω).',
+      'The policy sees the critic only through ∇_s V_φ: fitted critics are accurate in value (4–16% error) yet far off in derivative (60–74%). Gate-FP checks SHAC’s direction with two forward rollouts and, only when it fails, re-weights a temporal subspace with forward probes, rescaled to SHAC’s norm.',
   },
   {
     id: 'ratio',
@@ -304,7 +304,7 @@ export const FLOW_FILMSTRIPS: FlowFilmstrip[] = [
     dof: '6-DoF · 5,702 params',
     trig: '51% gate rate',
     gif: '/gate-fp/renders/flow_walker2d.gif',
-    note: 'Forward probes recalibrate bipedal stride updates across 3/3 seeds (+26.9 return, 3.4× tighter standard error).',
+    note: 'Forward probes recalibrate bipedal stride updates across 3/3 seeds (+26.9 return, 3.6× tighter standard error).',
   },
   {
     env: 'halfcheetah',
@@ -312,7 +312,7 @@ export const FLOW_FILMSTRIPS: FlowFilmstrip[] = [
     dof: '6-DoF · 5,702 params',
     trig: '50% gate rate',
     gif: '/gate-fp/renders/flow_halfcheetah.gif',
-    note: 'Replaces stalled SHAC steps (−7.8 mean) with calibrated galloping updates (85.8 mean, 153.5 peak, 17.91m).',
+    note: 'Replaces stalled SHAC steps (−7.8 mean) with calibrated galloping updates (85.8 mean, best seed 153.5, 17.91m).',
   },
   {
     env: 'ant',
@@ -344,7 +344,7 @@ export const ROLLOUT_PAIRS: RolloutPair[] = [
     shacGif: '/gate-fp/renders/demo_halfcheetah_shac.gif',
     oursGif: '/gate-fp/renders/demo_halfcheetah_ours.gif',
     shacMetric: '−7.8 ± 9.2',
-    oursMetric: '85.8 ± 53.7 (peak 153.5)',
+    oursMetric: '85.8 ± 53.7 (best seed 153.5)',
     delta: '+93.6 (3/3 wins)',
     summary:
       'Under paired initializations and batches, SHAC stalls near zero velocity (even with conservative lr = 3e−3 at J = 12.7), while Gate-FP unlocks sustained galloping up to 17.91m.',
@@ -369,7 +369,7 @@ export const ROLLOUT_PAIRS: RolloutPair[] = [
     oursGif: '/gate-fp/renders/demo_ant_ours.gif',
     shacMetric: '263.2 ± 7.9',
     oursMetric: '223.7 ± 9.9',
-    delta: '15% gate rate',
+    delta: '−39.5',
     summary:
       'Low-flip regime boundary: on this start clip Gate-FP reaches 259.1 vs. 205.8, though mean return favors SHAC.',
   },
@@ -397,7 +397,7 @@ export const BRAX_TABLE_ROWS: BraxTableRow[] = [
     gateFp: '1,987.1 ± 74.4',
     trig: '0.55',
     delta: '+914.0',
-    note: '2/2 wins (+85.2%); beats SHAC peak by it 30',
+    note: '2/2 wins (+85.2%); beats SHAC peak by iter 30',
     win: true,
   },
   {
@@ -408,7 +408,7 @@ export const BRAX_TABLE_ROWS: BraxTableRow[] = [
     gateFp: '384.7 ± 3.6',
     trig: '0.54',
     delta: '+24.7',
-    note: '2/2 wins; blocks SHAC drop (383 → 338)',
+    note: '2/2 wins; SHAC drops below init (383 → 360)',
     win: true,
   },
   {
@@ -430,7 +430,7 @@ export const BRAX_TABLE_ROWS: BraxTableRow[] = [
     gateFp: '85.8 ± 53.7',
     trig: '0.50',
     delta: '+93.6',
-    note: '3/3 wins; peak 153.5; conservative SHAC: 12.7',
+    note: '3/3 wins; best seed 153.5; conservative SHAC: 12.7',
     win: true,
   },
   {
@@ -452,7 +452,7 @@ export const BRAX_TABLE_ROWS: BraxTableRow[] = [
     gateFp: '175.9 ± 1.0',
     trig: '0.51',
     delta: '+26.9',
-    note: '3/3 wins; 3.4× smaller standard error',
+    note: '3/3 wins; 3.6× smaller standard error',
     win: true,
   },
   {
@@ -475,7 +475,7 @@ export const BRAX_TABLE_ROWS: BraxTableRow[] = [
     gateFp: '551.1 ± 54.3',
     trig: '0.35',
     delta: '−36.5',
-    note: 'Smooth low-DoF; top seed 676.2 vs. 675.3',
+    note: 'Smooth low-DoF; best seed: SHAC 675.3, Gate-FP 676.2',
     win: false,
   },
   {
@@ -486,7 +486,7 @@ export const BRAX_TABLE_ROWS: BraxTableRow[] = [
     gateFp: '−12.4 ± 0.6',
     trig: '0.51',
     delta: '−0.9',
-    note: 'Smooth low-DoF; near-saturated parity',
+    note: 'Smooth low-DoF; SHAC leads 3/3 seeds',
     win: false,
   },
 ];
@@ -553,6 +553,25 @@ export const CORE_TABLE_ROWS: CoreBenchmarkRow[] = [
     ret: '−121.01 ± 1.30',
     trig: '0.33',
     note: '52% upright; matches tuned BPTT at 16× shorter graph',
+    highlight: true,
+  },
+  {
+    benchmark: 'T3 CartPole (p = 1,281)',
+    method: 'SHAC N / 2N',
+    horizon: 'H = 32 (8×)',
+    div: '0/8, 0/8',
+    ret: '−106.3 ± 10.4 / −139.5 ± 23.5',
+    trig: '—',
+    note: 'SHAC N leads at the longer window',
+  },
+  {
+    benchmark: 'T3 CartPole (p = 1,281)',
+    method: 'Gate-FP4 (ours)',
+    horizon: 'H = 32 (8×)',
+    div: '0/8',
+    ret: '−113.3 ± 5.9',
+    trig: '0.20',
+    note: 'Lower variance than both; vs. 2N not significant',
     highlight: true,
   },
   {
@@ -627,9 +646,9 @@ export const CORE_TABLE_ROWS: CoreBenchmarkRow[] = [
 ];
 
 export const BIBTEX_CITATION = `@misc{chen2026gatefp,
-  title  = {Which Terminal Value-Gradient Errors Harm Policy Updates? Analysis and Safety-Gated Subspace Calibration},
+  title  = {Accurate Values, Wrong Gradients: Diagnosing and Gating Critic Errors in Short-Horizon Policy Optimization},
   author = {Shane Chen},
   year   = {2026},
   note   = {Carnegie Mellon University, 18-660 Optimization Course Project},
-  url    = {https://shxingch.github.io/gate-fp}
+  url    = {https://18660-gate-fp.github.io}
 }`;
