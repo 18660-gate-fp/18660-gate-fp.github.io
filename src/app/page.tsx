@@ -197,7 +197,7 @@ export default function GateFpPage() {
               second-moment accumulator is protected from full-horizon norm spikes. Because the exact
               subspace projection satisfies{' '}
               <span className="math"><i>g</i><sub><i>Q</i></sub>(<i>θ</i><sup>*</sup>) = 0</span>{' '}
-              and is invariant to arbitrary tail sign flips, the exact subspace projection escapes the{' '}
+              and is invariant to arbitrary tail sign flips, it escapes the{' '}
               <span className="math">1/2</span> barrier with zero extra backward passes
               (≈1.4–1.6× per-iteration wall-clock on GPU, 8–20× shorter backprop graph than BPTT).
             </p>
